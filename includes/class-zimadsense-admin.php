@@ -182,17 +182,27 @@ class ZimAdsense_Admin {
         // Handle both direct settings POST and AJAX settings POST
         if (isset($_POST['settings']) && is_array($_POST['settings'])) {
             $settings = $_POST['settings'];
+            // Preserve API URL - it should not be changed
+            $current_settings = ZimAdsense_Settings::get_settings();
+            if (isset($current_settings['api_url'])) {
+                $settings['api_url'] = $current_settings['api_url'];
+            }
         } else {
             // Handle form submission
             $settings = ZimAdsense_Settings::get_settings();
             
-            if (isset($_POST['api_url'])) {
-                $settings['api_url'] = sanitize_text_field($_POST['api_url']);
+            // API URL is read-only, don't allow changes
+            // Keep existing API URL if it exists, otherwise use default
+            if (!isset($settings['api_url']) || empty($settings['api_url'])) {
+                $settings['api_url'] = 'https://zimadsense.com';
             }
-            if (isset($_POST['publisher_id'])) {
+            
+            // Publisher ID and encrypted publisher ID are read-only after authentication
+            // Only allow changes if they're empty (not yet authenticated)
+            if (isset($_POST['publisher_id']) && empty($settings['publisher_id'])) {
                 $settings['publisher_id'] = sanitize_text_field($_POST['publisher_id']);
             }
-            if (isset($_POST['encrypted_publisher_id'])) {
+            if (isset($_POST['encrypted_publisher_id']) && empty($settings['encrypted_publisher_id'])) {
                 $settings['encrypted_publisher_id'] = sanitize_text_field($_POST['encrypted_publisher_id']);
             }
             if (isset($_POST['auto_inject'])) {
@@ -254,7 +264,25 @@ class ZimAdsense_Admin {
         if (is_wp_error($result)) {
             wp_send_json_error(array('message' => $result->get_error_message()));
         } else {
-            wp_send_json_success(array('message' => __('Authentication successful', 'zimadsense-integration')));
+            // Auto-save publisher ID and encrypted publisher ID
+            $settings = ZimAdsense_Settings::get_settings();
+            
+            if (isset($result['publisher_id']) && !empty($result['publisher_id'])) {
+                $settings['publisher_id'] = sanitize_text_field($result['publisher_id']);
+            }
+            
+            if (isset($result['encrypted_publisher_id']) && !empty($result['encrypted_publisher_id'])) {
+                $settings['encrypted_publisher_id'] = sanitize_text_field($result['encrypted_publisher_id']);
+            }
+            
+            // Save settings
+            ZimAdsense_Settings::update_settings($settings);
+            
+            wp_send_json_success(array(
+                'message' => __('Authentication successful', 'zimadsense-integration'),
+                'publisher_id' => isset($result['publisher_id']) ? $result['publisher_id'] : '',
+                'encrypted_publisher_id' => isset($result['encrypted_publisher_id']) ? $result['encrypted_publisher_id'] : '',
+            ));
         }
     }
     

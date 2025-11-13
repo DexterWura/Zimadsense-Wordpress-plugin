@@ -105,6 +105,22 @@
                 success: function(response) {
                     if (response.success) {
                         ZimAdsenseAdmin.showNotice(response.data.message, 'success');
+                        
+                        // Auto-populate publisher ID and encrypted publisher ID
+                        if (response.data.publisher_id) {
+                            $('#zimadsense-publisher-id').val(response.data.publisher_id).prop('readonly', true);
+                        }
+                        if (response.data.encrypted_publisher_id) {
+                            $('#zimadsense-encrypted-publisher-id').val(response.data.encrypted_publisher_id).prop('readonly', true);
+                        }
+                        
+                        // Clear password field for security
+                        $('#zimadsense-password').val('');
+                        
+                        // Reload page after 1 second to show updated fields
+                        setTimeout(function() {
+                            location.reload();
+                        }, 1000);
                     } else {
                         ZimAdsenseAdmin.showNotice(response.data.message, 'error');
                     }

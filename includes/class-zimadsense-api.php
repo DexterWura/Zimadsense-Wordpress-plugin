@@ -53,20 +53,20 @@ class ZimAdsense_API {
      * @return array|WP_Error Response data or error
      */
     public function authenticate($username, $password) {
-        $url = trailingslashit($this->api_url) . 'publisher/login';
+        $url = trailingslashit($this->api_url) . 'api/wordpress/authenticate';
         
         $response = wp_remote_post($url, array(
             'timeout' => 30,
             'sslverify' => true,
-            'body' => array(
+            'body' => json_encode(array(
                 'username' => sanitize_text_field($username),
-                'password' => $password, // Will be hashed on server side
-            ),
+                'password' => $password,
+            )),
             'headers' => array(
-                'Content-Type' => 'application/x-www-form-urlencoded',
+                'Content-Type' => 'application/json',
+                'Accept' => 'application/json',
                 'User-Agent' => 'ZimAdsense-WordPress-Plugin/' . ZIMADSENSE_VERSION,
             ),
-            'cookies' => array(),
         ));
         
         if (is_wp_error($response)) {
@@ -75,21 +75,24 @@ class ZimAdsense_API {
         
         $body = wp_remote_retrieve_body($response);
         $code = wp_remote_retrieve_response_code($response);
+        $data = json_decode($body, true);
         
-        // Check if authentication was successful (Laravel typically redirects on success)
-        if ($code === 302 || $code === 200) {
-            // Try to extract publisher ID from cookies or session
-            $cookies = wp_remote_retrieve_cookies($response);
-            // For now, we'll use a different approach - store credentials securely
+        // Check if authentication was successful
+        if ($code === 200 && isset($data['success']) && $data['success'] === true) {
             return array(
                 'success' => true,
-                'message' => __('Authentication successful', 'zimadsense-integration'),
+                'message' => isset($data['message']) ? $data['message'] : __('Authentication successful', 'zimadsense-integration'),
+                'publisher_id' => isset($data['data']['publisher_id']) ? $data['data']['publisher_id'] : '',
+                'encrypted_publisher_id' => isset($data['data']['encrypted_publisher_id']) ? $data['data']['encrypted_publisher_id'] : '',
             );
         }
         
+        // Return error message from API or default message
+        $error_message = isset($data['message']) ? $data['message'] : __('Invalid email or password', 'zimadsense-integration');
+        
         return new WP_Error(
             'authentication_failed',
-            __('Invalid credentials. Please check your username and password.', 'zimadsense-integration')
+            $error_message
         );
     }
     
@@ -99,12 +102,53 @@ class ZimAdsense_API {
      * @return array|WP_Error Ad types or error
      */
     public function get_ad_types() {
-        // Since there's no direct API, we'll use a workaround
-        // The plugin will allow manual entry or we can scrape (not recommended)
-        // Better approach: Use publisher credentials to fetch from dashboard
+        $url = trailingslashit($this->api_url) . 'api/wordpress/ad-sizes';
         
-        // For now, return common ad types that zimadsense supports
-        $default_ad_types = array(
+        $response = wp_remote_get($url, array(
+            'timeout' => 30,
+            'sslverify' => true,
+            'headers' => array(
+                'Accept' => 'application/json',
+                'User-Agent' => 'ZimAdsense-WordPress-Plugin/' . ZIMADSENSE_VERSION,
+            ),
+        ));
+        
+        if (is_wp_error($response)) {
+            // Fallback to default ad types if API fails
+            return $this->get_default_ad_types();
+        }
+        
+        $body = wp_remote_retrieve_body($response);
+        $code = wp_remote_retrieve_response_code($response);
+        $data = json_decode($body, true);
+        
+        // Check if request was successful
+        if ($code === 200 && isset($data['success']) && $data['success'] === true && isset($data['data'])) {
+            // Format the data to match expected structure
+            $ad_types = array();
+            foreach ($data['data'] as $ad_type) {
+                $ad_types[] = array(
+                    'id' => isset($ad_type['id']) ? $ad_type['id'] : 0,
+                    'slug' => isset($ad_type['slug']) ? $ad_type['slug'] : '',
+                    'name' => isset($ad_type['name']) ? $ad_type['name'] : $ad_type['slug'],
+                    'width' => isset($ad_type['width']) ? $ad_type['width'] : 0,
+                    'height' => isset($ad_type['height']) ? $ad_type['height'] : 0,
+                );
+            }
+            return $ad_types;
+        }
+        
+        // Fallback to default ad types if API fails
+        return $this->get_default_ad_types();
+    }
+    
+    /**
+     * Get default ad types (fallback)
+     *
+     * @return array Default ad types
+     */
+    private function get_default_ad_types() {
+        return array(
             array(
                 'id' => 1,
                 'slug' => '300x250',
@@ -148,8 +192,6 @@ class ZimAdsense_API {
                 'height' => 600,
             ),
         );
-        
-        return $default_ad_types;
     }
     
     /**
@@ -185,22 +227,18 @@ class ZimAdsense_API {
      * @return array|WP_Error Publisher data or error
      */
     public function verify_and_get_publisher_id($username, $password) {
-        // This is a simplified approach
-        // In production, you'd want to use a proper API endpoint
-        // For now, we'll encrypt the publisher ID client-side or use a token
-        
         $auth_result = $this->authenticate($username, $password);
         
         if (is_wp_error($auth_result)) {
             return $auth_result;
         }
         
-        // If authentication succeeds, we need to get the publisher ID
-        // This would ideally come from an API endpoint
-        // For now, return success and let user enter publisher ID manually
+        // Authentication successful, return publisher data
         return array(
             'success' => true,
-            'message' => __('Credentials verified. Please enter your Publisher ID.', 'zimadsense-integration'),
+            'message' => __('Authentication successful', 'zimadsense-integration'),
+            'publisher_id' => isset($auth_result['publisher_id']) ? $auth_result['publisher_id'] : '',
+            'encrypted_publisher_id' => isset($auth_result['encrypted_publisher_id']) ? $auth_result['encrypted_publisher_id'] : '',
         );
     }
     

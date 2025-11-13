@@ -31,9 +31,9 @@ if (!defined('ABSPATH')) {
                                 <label for="zimadsense-api-url"><?php esc_html_e('ZimAdsense URL', 'zimadsense-integration'); ?></label>
                             </th>
                             <td>
-                                <input type="url" id="zimadsense-api-url" name="api_url" value="<?php echo esc_attr($settings['api_url'] ?? 'https://zimadsense.com'); ?>" class="regular-text" required>
+                                <input type="url" id="zimadsense-api-url" name="api_url" value="<?php echo esc_attr($settings['api_url'] ?? 'https://zimadsense.com'); ?>" class="regular-text" readonly required>
                                 <p class="description">
-                                    <?php esc_html_e('The base URL of your ZimAdsense installation.', 'zimadsense-integration'); ?>
+                                    <?php esc_html_e('The base URL of your ZimAdsense installation. This cannot be changed.', 'zimadsense-integration'); ?>
                                 </p>
                             </td>
                         </tr>
@@ -101,9 +101,14 @@ if (!defined('ABSPATH')) {
                                 <label for="zimadsense-publisher-id"><?php esc_html_e('Publisher ID', 'zimadsense-integration'); ?></label>
                             </th>
                             <td>
-                                <input type="text" id="zimadsense-publisher-id" name="publisher_id" value="<?php echo esc_attr($settings['publisher_id'] ?? ''); ?>" class="regular-text">
+                                <?php $is_authenticated = !empty($settings['publisher_id'] ?? ''); ?>
+                                <input type="text" id="zimadsense-publisher-id" name="publisher_id" value="<?php echo esc_attr($settings['publisher_id'] ?? ''); ?>" class="regular-text" <?php echo $is_authenticated ? 'readonly' : ''; ?>>
                                 <p class="description">
-                                    <?php esc_html_e('Your ZimAdsense Publisher ID. You can find this in your ZimAdsense dashboard.', 'zimadsense-integration'); ?>
+                                    <?php if ($is_authenticated) : ?>
+                                        <?php esc_html_e('Publisher ID is automatically set after authentication and cannot be changed manually.', 'zimadsense-integration'); ?>
+                                    <?php else : ?>
+                                        <?php esc_html_e('This will be automatically set after successful authentication.', 'zimadsense-integration'); ?>
+                                    <?php endif; ?>
                                 </p>
                             </td>
                         </tr>
@@ -113,9 +118,13 @@ if (!defined('ABSPATH')) {
                                 <label for="zimadsense-encrypted-publisher-id"><?php esc_html_e('Encrypted Publisher ID', 'zimadsense-integration'); ?></label>
                             </th>
                             <td>
-                                <input type="text" id="zimadsense-encrypted-publisher-id" name="encrypted_publisher_id" value="<?php echo esc_attr($settings['encrypted_publisher_id'] ?? ''); ?>" class="regular-text large-text">
+                                <input type="text" id="zimadsense-encrypted-publisher-id" name="encrypted_publisher_id" value="<?php echo esc_attr($settings['encrypted_publisher_id'] ?? ''); ?>" class="regular-text large-text" <?php echo $is_authenticated ? 'readonly' : ''; ?>>
                                 <p class="description">
-                                    <?php esc_html_e('The encrypted publisher ID used in ad scripts. This is automatically generated from your Publisher ID, or you can copy it from your ZimAdsense dashboard ad scripts.', 'zimadsense-integration'); ?>
+                                    <?php if ($is_authenticated) : ?>
+                                        <?php esc_html_e('Encrypted Publisher ID is automatically set after authentication and cannot be changed manually.', 'zimadsense-integration'); ?>
+                                    <?php else : ?>
+                                        <?php esc_html_e('This will be automatically set after successful authentication.', 'zimadsense-integration'); ?>
+                                    <?php endif; ?>
                                 </p>
                             </td>
                         </tr>
